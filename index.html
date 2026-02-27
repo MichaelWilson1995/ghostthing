@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=480, initial-scale=1.0" />
+  <title>👻 Ghost Spotify</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Creepster&family=Rajdhani:wght@400;600;700&family=Share+Tech+Mono&display=swap');
+
+    :root {
+      --bg:        #0a0a14;
+      --bg2:       #10101e;
+      --panel:     #14142a;
+      --border:    #2a2a4a;
+      --ghost:     #c8d8ff;
+      --ghost-dim: #6878aa;
+      --green:     #1db954;
+      --green-dim: #0f7a36;
+      --purple:    #7b4fff;
+      --pink:      #ff4fd8;
+      --gold:      #ffd700;
+      --red:       #ff4444;
+      --white:     #ffffff;
+      --text-dim:  #555577;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--ghost);
+      font-family: 'Rajdhani', sans-serif;
+      width: 480px;
+      height: 800px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ─── PARTICLE CANVAS ─── */
+    #particles {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ─── SCREENS ─── */
+    .screen {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      display: none;
+      flex-direction: column;
+      z-index: 1;
+    }
+    .screen.active { display: flex; }
+
+    /* ─── NAV BAR ─── */
+    .nav {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 8px 0;
+      position: fixed;
+      bottom: 0; left: 0;
+      width: 100%;
+      z-index: 10;
+    }
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--ghost-dim);
+      font-size: 22px;
+      cursor: pointer;
+      padding: 6px 14px;
+      border-radius: 8px;
+      transition: all 0.2s;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .nav-btn .icon { font-size: 20px; }
+    .nav-btn.active { color: var(--green); }
+    .nav-btn:hover { color: var(--ghost); background: var(--border); }
+
+    /* ─── NOW PLAYING SCREEN ─── */
+    #screen-now-playing {
+      padding: 20px 20px 70px;
+    }
+
+    .album-art-wrap {
+      width: 200px;
+      height: 200px;
+      margin: 0 auto 20px;
+      position: relative;
+    }
+
+    .album-art {
+      width: 200px;
+      height: 200px;
+      border-radius: 12px;
+      object-fit: cover;
+      border: 2px solid var(--border);
+      box-shadow: 0 0 40px rgba(123, 79, 255, 0.4);
+    }
+
+    .ghost-overlay {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 80px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+      filter: drop-shadow(0 0 20px rgba(200, 216, 255, 0.8));
+    }
+    .paused .ghost-overlay { opacity: 0.85; animation: ghostFloat 2s ease-in-out infinite; }
+
+    @keyframes ghostFloat {
+      0%, 100% { transform: translate(-50%, -50%) translateY(0); }
+      50% { transform: translate(-50%, -50%) translateY(-10px); }
+    }
+
+    .track-info {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    .track-name {
+      font-family: 'Creepster', cursive;
+      font-size: 26px;
+      color: var(--white);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .artist-name {
+      font-size: 14px;
+      color: var(--ghost-dim);
+      font-weight: 600;
+      letter-spacing: 1px;
+      margin-top: 4px;
+    }
+
+    /* ─── PROGRESS BAR ─── */
+    .progress-wrap {
+      margin-bottom: 14px;
+    }
+    .progress-bar-bg {
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      margin-bottom: 4px;
+      cursor: pointer;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--purple), var(--green));
+      border-radius: 2px;
+      width: 0%;
+      transition: width 1s linear;
+      position: relative;
+    }
+    .progress-bar-fill::after {
+      content: '';
+      position: absolute;
+      right: -4px; top: -4px;
+      width: 12px; height: 12px;
+      background: var(--white);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--purple);
+    }
+    .progress-times {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 11px;
+      color: var(--ghost-dim);
+    }
+
+    /* ─── CONTROLS ─── */
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      margin-bottom: 16px;
+    }
+    .ctrl-btn {
+      background: none;
+      border: none;
+      color: var(--ghost-dim);
+      font-size: 24px;
+      cursor: pointer;
+      padding: 8px;
+      border-radius: 50%;
+      transition: all 0.15s;
+      line-height: 1;
+    }
+    .ctrl-btn:hover { color: var(--ghost); background: var(--border); }
+    .ctrl-btn.play-btn {
+      background: var(--green);
+      color: #000;
+      font-size: 28px;
+      padding: 12px;
+      box-shadow: 0 0 20px rgba(29, 185, 84, 0.5);
+    }
+    .ctrl-btn.play-btn:hover { background: #1ed760; transform: scale(1.05); }
+    .ctrl-btn.active-shuffle { color: var(--green); }
+    .ctrl-btn.active-repeat { color: var(--green); }
+
+    /* ─── VOLUME ─── */
+    .volume-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .volume-icon { font-size: 16px; color: var(--ghost-dim); }
+    .volume-slider {
+      flex: 1;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      appearance: none;
+      cursor: pointer;
+    }
+    .volume-slider::-webkit-slider-thumb {
+      appearance: none;
+      width: 14px; height: 14px;
+      background: var(--green);
+      border-radius: 50%;
+      cursor: pointer;
+    }
+
+    /* ─── XP BAR (always visible at top) ─── */
+    .xp-top-bar {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .xp-ghost-icon {
+      font-size: 20px;
+      filter: drop-shadow(0 0 6px var(--purple));
+    }
+    .xp-info { flex: 1; }
+    .xp-level-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 3px;
+    }
+    .xp-level-text {
+      font-family: 'Creepster', cursive;
+      font-size: 14px;
+      color: var(--gold);
+      letter-spacing: 1px;
+    }
+    .xp-label {
+      font-size: 10px;
+      color: var(--ghost-dim);
+      font-weight: 600;
+      letter-spacing: 1px;
+    }
+    .xp-bar-bg {
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+    }
+    .xp-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--purple), var(--pink));
+      border-radius: 3px;
+      transition: width 0.5s ease;
+      position: relative;
+    }
+    .xp-bar-fill::after {
+      content: '👻';
+      position: absolute;
+      right: -10px; top: -10px;
+      font-size: 14px;
+    }
+
+    /* ─── GHOST STATS SCREEN ─── */
+    #screen-stats {
+      padding: 16px 16px 70px;
+      overflow-y: auto;
+    }
+
+    .stats-title {
+      font-family: 'Creepster', cursive;
+      font-size: 32px;
+      text-align: center;
+      color: var(--ghost);
+      letter-spacing: 3px;
+      margin-bottom: 20px;
+      text-shadow: 0 0 20px var(--purple);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+    }
+    .stat-card .value {
+      font-family: 'Creepster', cursive;
+      font-size: 28px;
+      color: var(--gold);
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .stat-card .label {
+      font-size: 10px;
+      color: var(--ghost-dim);
+      letter-spacing: 1px;
+      font-weight: 600;
+    }
+
+    .level-card {
+      background: linear-gradient(135deg, var(--panel), #1a1040);
+      border: 1px solid var(--purple);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 0 20px rgba(123, 79, 255, 0.2);
+    }
+    .level-card .big-ghost {
+      font-size: 48px;
+      text-align: center;
+      display: block;
+      margin-bottom: 8px;
+      animation: ghostFloat 3s ease-in-out infinite;
+    }
+    .level-title-text {
+      font-family: 'Creepster', cursive;
+      font-size: 22px;
+      text-align: center;
+      color: var(--purple);
+      letter-spacing: 2px;
+    }
+    .level-progress-label {
+      display: flex;
+      justify-content: space-between;
+      margin: 10px 0 4px;
+      font-size: 11px;
+      color: var(--ghost-dim);
+      font-weight: 600;
+    }
+
+    /* ─── UNLOCKS SCREEN ─── */
+    #screen-unlocks {
+      padding: 16px 16px 70px;
+      overflow-y: auto;
+    }
+    .unlocks-title {
+      font-family: 'Creepster', cursive;
+      font-size: 32px;
+      text-align: center;
+      color: var(--ghost);
+      letter-spacing: 3px;
+      margin-bottom: 20px;
+      text-shadow: 0 0 20px var(--pink);
+    }
+    .unlock-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .unlock-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .unlock-card.unlocked {
+      border-color: var(--green);
+      box-shadow: 0 0 12px rgba(29, 185, 84, 0.3);
+    }
+    .unlock-card.locked {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .unlock-card.selected {
+      border-color: var(--gold);
+      box-shadow: 0 0 16px rgba(255, 215, 0, 0.4);
+    }
+    .unlock-card .ghost-icon {
+      font-size: 40px;
+      display: block;
+      margin-bottom: 8px;
+    }
+    .unlock-card .ghost-name {
+      font-family: 'Creepster', cursive;
+      font-size: 16px;
+      color: var(--ghost);
+    }
+    .unlock-card .unlock-req {
+      font-size: 10px;
+      color: var(--ghost-dim);
+      margin-top: 4px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+    .lock-icon {
+      position: absolute;
+      top: 8px; right: 8px;
+      font-size: 14px;
+    }
+    .check-icon {
+      position: absolute;
+      top: 8px; right: 8px;
+      font-size: 14px;
+      color: var(--green);
+    }
+
+    /* ─── LEVEL UP TOAST ─── */
+    .toast {
+      position: fixed;
+      top: 80px; left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: linear-gradient(135deg, #2a1050, #1a0830);
+      border: 2px solid var(--purple);
+      border-radius: 16px;
+      padding: 16px 24px;
+      text-align: center;
+      z-index: 100;
+      opacity: 0;
+      transition: all 0.4s ease;
+      box-shadow: 0 0 40px rgba(123, 79, 255, 0.6);
+      min-width: 240px;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .toast-ghost { font-size: 40px; display: block; margin-bottom: 6px; }
+    .toast-title {
+      font-family: 'Creepster', cursive;
+      font-size: 20px;
+      color: var(--gold);
+      letter-spacing: 2px;
+    }
+    .toast-msg {
+      font-size: 12px;
+      color: var(--ghost-dim);
+      margin-top: 4px;
+      font-weight: 600;
+    }
+
+    /* ─── CONNECTING STATE ─── */
+    #connecting {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      gap: 16px;
+    }
+    .connect-ghost {
+      font-size: 80px;
+      animation: ghostFloat 2s ease-in-out infinite;
+      filter: drop-shadow(0 0 30px rgba(200, 216, 255, 0.6));
+    }
+    .connect-title {
+      font-family: 'Creepster', cursive;
+      font-size: 28px;
+      color: var(--ghost);
+      letter-spacing: 3px;
+    }
+    .connect-sub {
+      font-size: 12px;
+      color: var(--ghost-dim);
+      font-weight: 600;
+      letter-spacing: 2px;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+
+    /* ─── SCAN LINES OVERLAY ─── */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.03) 2px,
+        rgba(0,0,0,0.03) 4px
+      );
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    /* ─── SCROLLBAR ─── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  </style>
+</head>
+<body>
+
+<!-- Particle canvas -->
+<canvas id="particles"></canvas>
+
+<!-- Connecting splash -->
+<div id="connecting">
+  <div class="connect-ghost">👻</div>
+  <div class="connect-title">GHOST SPOTIFY</div>
+  <div class="connect-sub">CONNECTING TO THE BEYOND...</div>
+</div>
+
+<!-- Level-up toast -->
+<div class="toast" id="toast">
+  <span class="toast-ghost" id="toast-ghost">👻</span>
+  <div class="toast-title" id="toast-title">LEVEL UP!</div>
+  <div class="toast-msg" id="toast-msg">You are now a Wandering Soul</div>
+</div>
+
+<!-- ────────── SCREEN: NOW PLAYING ────────── -->
+<div class="screen active" id="screen-now-playing">
+  <!-- XP top bar -->
+  <div class="xp-top-bar">
+    <div class="xp-ghost-icon" id="active-ghost-icon">👻</div>
+    <div class="xp-info">
+      <div class="xp-level-row">
+        <span class="xp-level-text" id="xp-level-text">LVL 1 · WANDERING SOUL</span>
+        <span class="xp-label" id="xp-nums">0 / 100 XP</span>
+      </div>
+      <div class="xp-bar-bg">
+        <div class="xp-bar-fill" id="xp-bar" style="width:0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Album art -->
+  <div style="flex:1; display:flex; flex-direction:column; justify-content:center; padding: 0 24px;">
+    <div class="album-art-wrap" id="album-art-wrap">
+      <img class="album-art" id="album-art" src="" alt="Album Art" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22200%22><rect fill=%22%2314142a%22 width=%22200%22 height=%22200%22 rx=%2212%22/><text x=%22100%22 y=%22115%22 font-size=%2270%22 text-anchor=%22middle%22>👻</text></svg>'" />
+      <div class="ghost-overlay" id="ghost-overlay">👻</div>
+    </div>
+
+    <div class="track-info">
+      <div class="track-name" id="track-name">No Track Playing</div>
+      <div class="artist-name" id="artist-name">Open Spotify to get started</div>
+    </div>
+
+    <!-- Progress -->
+    <div class="progress-wrap">
+      <div class="progress-bar-bg" id="progress-click">
+        <div class="progress-bar-fill" id="progress-fill"></div>
+      </div>
+      <div class="progress-times">
+        <span id="time-current">0:00</span>
+        <span id="time-total">0:00</span>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <button class="ctrl-btn" id="btn-shuffle" title="Shuffle">🔀</button>
+      <button class="ctrl-btn" id="btn-prev" title="Previous">⏮</button>
+      <button class="ctrl-btn play-btn" id="btn-play" title="Play/Pause">▶</button>
+      <button class="ctrl-btn" id="btn-next" title="Next">⏭</button>
+      <button class="ctrl-btn" id="btn-repeat" title="Repeat">🔁</button>
+    </div>
+
+    <!-- Volume -->
+    <div class="volume-row">
+      <span class="volume-icon">🔈</span>
+      <input type="range" class="volume-slider" id="volume-slider" min="0" max="100" value="50" />
+      <span class="volume-icon">🔊</span>
+    </div>
+  </div>
+</div>
+
+<!-- ────────── SCREEN: GHOST STATS ────────── -->
+<div class="screen" id="screen-stats">
+  <div class="stats-title">👻 GHOST STATS</div>
+
+  <div class="level-card">
+    <span class="big-ghost" id="stats-big-ghost">👻</span>
+    <div class="level-title-text" id="stats-level-title">LVL 1 · WANDERING SOUL</div>
+    <div class="level-progress-label">
+      <span id="stats-xp-cur">0 XP</span>
+      <span id="stats-xp-next">100 XP to next level</span>
+    </div>
+    <div class="xp-bar-bg">
+      <div class="xp-bar-fill" id="stats-xp-bar" style="width:0%"></div>
+    </div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="value" id="stat-songs">0</div>
+      <div class="label">SONGS HAUNTED</div>
+    </div>
+    <div class="stat-card">
+      <div class="value" id="stat-mins">0</div>
+      <div class="label">MINS LISTENING</div>
+    </div>
+    <div class="stat-card">
+      <div class="value" id="stat-xp">0</div>
+      <div class="label">TOTAL XP</div>
+    </div>
+    <div class="stat-card">
+      <div class="value" id="stat-unlocks">1</div>
+      <div class="label">GHOSTS FOUND</div>
+    </div>
+  </div>
+</div>
+
+<!-- ────────── SCREEN: UNLOCKS ────────── -->
+<div class="screen" id="screen-unlocks">
+  <div class="unlocks-title">👻 GHOST SPIRITS</div>
+  <div class="unlock-grid" id="unlock-grid"></div>
+</div>
+
+<!-- ────────── NAV ────────── -->
+<nav class="nav">
+  <button class="nav-btn active" data-screen="now-playing">
+    <span class="icon">🎵</span>NOW
+  </button>
+  <button class="nav-btn" data-screen="stats">
+    <span class="icon">👻</span>STATS
+  </button>
+  <button class="nav-btn" data-screen="unlocks">
+    <span class="icon">✨</span>SPIRITS
+  </button>
+</nav>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  GHOST SPOTIFY DESKTHING APP
+//  Works with DeskThing server + Spotify app installed
+// ═══════════════════════════════════════════════════════
+
+// ─── GHOST DATA ───────────────────────────────────────
+const GHOSTS = [
+  { id: 'classic', icon: '👻', name: 'Classic Boo',   req: 0,    reqLabel: 'Starter Ghost' },
+  { id: 'spooky',  icon: '💀', name: 'Spooky Skull',  req: 500,  reqLabel: '500 XP to unlock' },
+  { id: 'neon',    icon: '🫧', name: 'Neon Wisp',     req: 1500, reqLabel: '1500 XP to unlock' },
+  { id: 'royal',   icon: '🦋', name: 'Phantom',       req: 3000, reqLabel: '3000 XP to unlock' },
+  { id: 'fire',    icon: '🔥', name: 'Inferno Spirit',req: 6000, reqLabel: '6000 XP to unlock' },
+  { id: 'ice',     icon: '❄️', name: 'Frost Specter', req: 10000,reqLabel: '10000 XP to unlock' },
+];
+
+const LEVELS = [
+  { level:1,  xp:0,     title:'Wandering Soul' },
+  { level:2,  xp:100,   title:'Haunted' },
+  { level:3,  xp:250,   title:'Poltergeist' },
+  { level:4,  xp:500,   title:'Shadow' },
+  { level:5,  xp:900,   title:'Specter' },
+  { level:6,  xp:1500,  title:'Banshee' },
+  { level:7,  xp:2400,  title:'Phantom' },
+  { level:8,  xp:3700,  title:'Wraith' },
+  { level:9,  xp:5500,  title:'Elder Ghost' },
+  { level:10, xp:8000,  title:'VOID MASTER' },
+];
+
+// ─── STATE ────────────────────────────────────────────
+let state = {
+  xp: 0,
+  level: 1,
+  songsPlayed: 0,
+  minsListened: 0,
+  selectedGhost: 'classic',
+  currentScreen: 'now-playing',
+};
+
+let spotify = {
+  track: 'No Track Playing',
+  artist: 'Open Spotify to start',
+  album: '',
+  albumArt: '',
+  playing: false,
+  progress: 0,
+  duration: 1,
+  volume: 50,
+  shuffle: false,
+  repeat: 'off',
+};
+
+let progressInterval = null;
+let lastTrackId = null;
+let connected = false;
+
+// ─── PERSISTENCE ─────────────────────────────────────
+function saveState() {
+  try { localStorage.setItem('ghostState', JSON.stringify(state)); } catch(e){}
+}
+function loadState() {
+  try {
+    const s = localStorage.getItem('ghostState');
+    if (s) state = { ...state, ...JSON.parse(s) };
+  } catch(e){}
+}
+
+// ─── LEVEL UTILS ─────────────────────────────────────
+function getLevel(xp) {
+  let lv = LEVELS[0];
+  for (const l of LEVELS) { if (xp >= l.xp) lv = l; else break; }
+  return lv;
+}
+function getNextLevel(currentLevel) {
+  return LEVELS.find(l => l.level === currentLevel + 1) || null;
+}
+function getLevelProgress(xp) {
+  const cur = getLevel(xp);
+  const next = getNextLevel(cur.level);
+  if (!next) return { pct: 100, curXp: xp, needed: 0 };
+  const intoLevel = xp - cur.xp;
+  const levelSize = next.xp - cur.xp;
+  return { pct: Math.round((intoLevel / levelSize) * 100), curXp: intoLevel, needed: levelSize - intoLevel };
+}
+
+// ─── ADD XP ──────────────────────────────────────────
+function addXP(amount) {
+  const prevLevel = state.level;
+  state.xp += amount;
+  const newLevelData = getLevel(state.xp);
+  state.level = newLevelData.level;
+
+  // Check ghost unlocks
+  for (const g of GHOSTS) {
+    if (state.xp >= g.req && g.req > 0) {
+      // Show toast for first-time unlocks
+    }
+  }
+
+  if (state.level > prevLevel) {
+    showToast(
+      getSelectedGhost().icon,
+      'LEVEL UP!',
+      `You are now a ${newLevelData.title}`
+    );
+  }
+
+  saveState();
+  updateAllUI();
+}
+
+// ─── TOAST ────────────────────────────────────────────
+function showToast(icon, title, msg) {
+  document.getElementById('toast-ghost').textContent = icon;
+  document.getElementById('toast-title').textContent = title;
+  document.getElementById('toast-msg').textContent = msg;
+  const t = document.getElementById('toast');
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+// ─── GHOST HELPERS ────────────────────────────────────
+function getSelectedGhost() {
+  return GHOSTS.find(g => g.id === state.selectedGhost) || GHOSTS[0];
+}
+function isUnlocked(ghost) {
+  return state.xp >= ghost.req;
+}
+
+// ─── FORMAT TIME ─────────────────────────────────────
+function fmtMs(ms) {
+  const s = Math.floor(ms / 1000);
+  const m = Math.floor(s / 60);
+  return `${m}:${String(s % 60).padStart(2,'0')}`;
+}
+
+// ─── UPDATE UI ────────────────────────────────────────
+function updateAllUI() {
+  const lv = getLevel(state.xp);
+  const prog = getLevelProgress(state.xp);
+  const ghost = getSelectedGhost();
+
+  // XP top bar
+  document.getElementById('xp-level-text').textContent = `LVL ${lv.level} · ${lv.title.toUpperCase()}`;
+  document.getElementById('xp-nums').textContent = `${prog.curXp} / ${prog.curXp + prog.needed} XP`;
+  document.getElementById('xp-bar').style.width = prog.pct + '%';
+  document.getElementById('active-ghost-icon').textContent = ghost.icon;
+
+  // Spotify
+  document.getElementById('track-name').textContent = spotify.track || 'No Track';
+  document.getElementById('artist-name').textContent = spotify.artist || '';
+
+  const art = document.getElementById('album-art');
+  if (spotify.albumArt && spotify.albumArt !== art.src) {
+    art.src = spotify.albumArt;
+  }
+
+  const pct = spotify.duration > 0 ? (spotify.progress / spotify.duration * 100) : 0;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('time-current').textContent = fmtMs(spotify.progress);
+  document.getElementById('time-total').textContent = fmtMs(spotify.duration);
+
+  const wrap = document.getElementById('album-art-wrap');
+  const overlay = document.getElementById('ghost-overlay');
+  overlay.textContent = ghost.icon;
+  if (!spotify.playing) wrap.classList.add('paused');
+  else wrap.classList.remove('paused');
+
+  document.getElementById('btn-play').textContent = spotify.playing ? '⏸' : '▶';
+  document.getElementById('btn-shuffle').classList.toggle('active-shuffle', spotify.shuffle);
+  document.getElementById('btn-repeat').classList.toggle('active-repeat', spotify.repeat !== 'off');
+  document.getElementById('volume-slider').value = spotify.volume;
+
+  // Stats screen
+  document.getElementById('stats-big-ghost').textContent = ghost.icon;
+  document.getElementById('stats-level-title').textContent = `LVL ${lv.level} · ${lv.title.toUpperCase()}`;
+  document.getElementById('stats-xp-cur').textContent = state.xp + ' XP total';
+  document.getElementById('stats-xp-next').textContent = prog.needed > 0 ? `${prog.needed} XP to next` : 'MAX LEVEL';
+  document.getElementById('stats-xp-bar').style.width = prog.pct + '%';
+  document.getElementById('stat-songs').textContent = state.songsPlayed;
+  document.getElementById('stat-mins').textContent = Math.floor(state.minsListened);
+  document.getElementById('stat-xp').textContent = state.xp;
+  document.getElementById('stat-unlocks').textContent = GHOSTS.filter(g => isUnlocked(g)).length;
+
+  // Unlocks
+  renderUnlocks();
+}
+
+function renderUnlocks() {
+  const grid = document.getElementById('unlock-grid');
+  grid.innerHTML = '';
+  for (const g of GHOSTS) {
+    const unlocked = isUnlocked(g);
+    const selected = g.id === state.selectedGhost;
+    const card = document.createElement('div');
+    card.className = `unlock-card ${unlocked ? 'unlocked' : 'locked'} ${selected ? 'selected' : ''}`;
+
+    card.innerHTML = `
+      <span class="ghost-icon">${g.icon}</span>
+      <div class="ghost-name">${g.name}</div>
+      <div class="unlock-req">${unlocked ? (selected ? '✅ ACTIVE' : 'TAP TO USE') : g.reqLabel}</div>
+      ${!unlocked ? '<span class="lock-icon">🔒</span>' : ''}
+      ${selected ? '<span class="check-icon">✅</span>' : ''}
+    `;
+
+    if (unlocked) {
+      card.addEventListener('click', () => {
+        state.selectedGhost = g.id;
+        saveState();
+        updateAllUI();
+        showToast(g.icon, 'GHOST CHANGED!', `Now haunting as ${g.name}`);
+      });
+    }
+    grid.appendChild(card);
+  }
+}
+
+// ─── PROGRESS TICKER ──────────────────────────────────
+function startProgressTicker() {
+  clearInterval(progressInterval);
+  if (spotify.playing) {
+    progressInterval = setInterval(() => {
+      if (spotify.playing && spotify.progress < spotify.duration) {
+        spotify.progress += 1000;
+        state.minsListened += 1/60;
+        // XP for listening: 1 XP per 30 seconds
+        if (Math.floor(spotify.progress / 30000) > Math.floor((spotify.progress - 1000) / 30000)) {
+          addXP(1);
+        }
+        updateAllUI();
+      }
+    }, 1000);
+  }
+}
+
+// ─── DESKTHING INTEGRATION ────────────────────────────
+function initDeskThing() {
+  // Check if DeskThing SDK is available
+  if (typeof window.DeskThing !== 'undefined') {
+    window.DeskThing.on('music', (data) => {
+      handleMusicData(data);
+    });
+    window.DeskThing.on('spotify', (data) => {
+      handleMusicData(data);
+    });
+    window.DeskThing.requestData('music');
+    hideConnecting();
+  } else {
+    // Try socket-based DeskThing connection
+    trySocketConnection();
+  }
+}
+
+function trySocketConnection() {
+  // DeskThing serves apps via WebSocket on port 8891
+  try {
+    const ws = new WebSocket('ws://localhost:8891');
+    ws.onopen = () => {
+      connected = true;
+      hideConnecting();
+      ws.send(JSON.stringify({ type: 'get', request: 'music' }));
+    };
+    ws.onmessage = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        if (data.type === 'music' || data.app === 'spotify') {
+          handleMusicData(data.payload || data);
+        }
+      } catch(err) {}
+    };
+    ws.onerror = () => {
+      // No server - run in demo mode
+      runDemoMode();
+    };
+  } catch(e) {
+    runDemoMode();
+  }
+}
+
+function handleMusicData(data) {
+  if (!data) return;
+
+  const prevPlaying = spotify.playing;
+  const prevTrack = spotify.track;
+
+  // Map DeskThing music data format
+  spotify.track   = data.track_name || data.song || data.title || spotify.track;
+  spotify.artist  = data.artist || data.artists || spotify.artist;
+  spotify.album   = data.album_name || data.album || spotify.album;
+  spotify.albumArt= data.thumbnail || data.album_art || data.art || spotify.albumArt;
+  spotify.playing = data.is_playing !== undefined ? data.is_playing : (data.status === 'playing' ? true : spotify.playing);
+  spotify.progress= data.track_progress || data.progress || spotify.progress;
+  spotify.duration= data.track_duration || data.duration || spotify.duration;
+  spotify.volume  = data.volume !== undefined ? data.volume : spotify.volume;
+  spotify.shuffle = data.shuffle_state !== undefined ? data.shuffle_state : spotify.shuffle;
+  spotify.repeat  = data.repeat_state || spotify.repeat;
+
+  // Track change = XP reward
+  const trackId = `${spotify.track}|${spotify.artist}`;
+  if (trackId !== lastTrackId && spotify.track !== 'No Track Playing') {
+    lastTrackId = trackId;
+    if (prevTrack !== 'No Track Playing') {
+      state.songsPlayed++;
+      addXP(10); // 10 XP per song
+    }
+  }
+
+  if (spotify.playing !== prevPlaying) startProgressTicker();
+  updateAllUI();
+}
+
+// ─── DEMO MODE ────────────────────────────────────────
+function runDemoMode() {
+  hideConnecting();
+  const DEMO_TRACKS = [
+    { track:'Haunted Melody', artist:'Ghost Band', album:'Phantom Records', playing:true, progress:45000, duration:210000 },
+    { track:'Midnight Specter', artist:'The Wraiths', album:'Dark Side Vol.2', playing:true, progress:12000, duration:198000 },
+    { track:'Poltergeist Groove', artist:'Spooky Soul', album:'Haunted House', playing:false, progress:0, duration:240000 },
+  ];
+
+  let idx = 0;
+  const setTrack = (t) => {
+    spotify = { ...spotify, ...t };
+    lastTrackId = null;
+    handleMusicData(t);
+    startProgressTicker();
+  };
+
+  setTrack(DEMO_TRACKS[0]);
+
+  // Auto advance demo tracks
+  setInterval(() => {
+    idx = (idx + 1) % DEMO_TRACKS.length;
+    setTrack(DEMO_TRACKS[idx]);
+  }, 20000);
+}
+
+function hideConnecting() {
+  document.getElementById('connecting').style.display = 'none';
+}
+
+// ─── CONTROL BUTTONS ──────────────────────────────────
+function sendControl(action, value) {
+  if (typeof window.DeskThing !== 'undefined') {
+    window.DeskThing.send('spotify', action, value);
+  }
+  // Also handle locally in demo mode
+  switch(action) {
+    case 'play':   spotify.playing = true;  startProgressTicker(); break;
+    case 'pause':  spotify.playing = false; clearInterval(progressInterval); break;
+    case 'next':   state.songsPlayed++; addXP(5); break;
+    case 'previous': break;
+    case 'shuffle':  spotify.shuffle = !spotify.shuffle; break;
+    case 'repeat':
+      spotify.repeat = spotify.repeat === 'off' ? 'context' : spotify.repeat === 'context' ? 'track' : 'off';
+      break;
+    case 'volume': spotify.volume = value; break;
+  }
+  updateAllUI();
+}
+
+document.getElementById('btn-play').addEventListener('click', () => {
+  sendControl(spotify.playing ? 'pause' : 'play');
+});
+document.getElementById('btn-next').addEventListener('click', () => sendControl('next'));
+document.getElementById('btn-prev').addEventListener('click', () => sendControl('previous'));
+document.getElementById('btn-shuffle').addEventListener('click', () => sendControl('shuffle'));
+document.getElementById('btn-repeat').addEventListener('click', () => sendControl('repeat'));
+document.getElementById('volume-slider').addEventListener('input', (e) => {
+  sendControl('volume', parseInt(e.target.value));
+});
+
+// ─── NAV ─────────────────────────────────────────────
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.screen;
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(`screen-${target}`).classList.add('active');
+    state.currentScreen = target;
+    updateAllUI();
+  });
+});
+
+// ─── PARTICLES ────────────────────────────────────────
+(function() {
+  const canvas = document.getElementById('particles');
+  const ctx = canvas.getContext('2d');
+  canvas.width = 480;
+  canvas.height = 800;
+
+  const particles = [];
+  const EMOJIS = ['👻','✨','💫','⭐','🌙'];
+  for (let i = 0; i < 12; i++) {
+    particles.push({
+      x: Math.random() * 480,
+      y: Math.random() * 800,
+      emoji: EMOJIS[Math.floor(Math.random() * EMOJIS.length)],
+      size: 10 + Math.random() * 16,
+      speedY: -0.3 - Math.random() * 0.4,
+      speedX: (Math.random() - 0.5) * 0.3,
+      opacity: 0.05 + Math.random() * 0.12,
+      drift: Math.random() * Math.PI * 2,
+    });
+  }
+
+  function drawParticles() {
+    ctx.clearRect(0, 0, 480, 800);
+    const t = Date.now() / 1000;
+    for (const p of particles) {
+      p.y += p.speedY;
+      p.x += p.speedX + Math.sin(t + p.drift) * 0.2;
+      if (p.y < -20) { p.y = 820; p.x = Math.random() * 480; }
+      ctx.save();
+      ctx.globalAlpha = p.opacity;
+      ctx.font = `${p.size}px serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(p.emoji, p.x, p.y);
+      ctx.restore();
+    }
+    requestAnimationFrame(drawParticles);
+  }
+  drawParticles();
+})();
+
+// ─── BOOT ─────────────────────────────────────────────
+loadState();
+updateAllUI();
+initDeskThing();
+</script>
+</body>
+</html>
